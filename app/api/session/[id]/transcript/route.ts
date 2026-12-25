@@ -1,6 +1,7 @@
 // app/api/session/[id]/transcript/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { denySessionAccess } from "@/lib/session-access";
 import { GoogleGenAI } from "@google/genai";
 
 export const runtime = "nodejs";
@@ -18,6 +19,9 @@ const FILE_UPLOAD_URL =
 export async function GET(req: Request, context: any) {
   const params = await context.params;
   const sessionId = params.id;
+
+  const denied = await denySessionAccess(sessionId);
+  if (denied) return denied;
 
   try {
     const session = await prisma.session.findUnique({
@@ -77,6 +81,9 @@ async function uploadToGemini(file: File, apiKey: string) {
 // -------------------------
 export async function POST(req: Request, context: any) {
   const { id: sessionId } = await context.params;
+
+  const denied = await denySessionAccess(sessionId);
+  if (denied) return denied;
 
   const contentType = req.headers.get("content-type") || "";
   let userText = "";

@@ -1,5 +1,6 @@
 //api/session/[id]/route.ts
 import { prisma } from "@/lib/prisma";
+import { denySessionAccess } from "@/lib/session-access";
 import { NextResponse } from "next/server";
 
 export async function GET(
@@ -7,6 +8,9 @@ export async function GET(
   ctx: { params: Promise<{ id: string }> }
 ) {
   const { id } = await ctx.params;
+
+  const denied = await denySessionAccess(id);
+  if (denied) return denied;
 
   const session = await prisma.session.findUnique({
     where: { id },

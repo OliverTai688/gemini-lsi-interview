@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { denySessionAccess } from "@/lib/session-access";
 import OpenAI from "openai";
 
 export const runtime = "nodejs";
@@ -18,6 +19,9 @@ function extractJson(raw: string) {
 export async function POST(req: Request, context: any) {
     const { id } = await context.params;
     const sessionId = id;
+
+    const denied = await denySessionAccess(sessionId);
+    if (denied) return denied;
 
     try {
         const session = await prisma.session.findUnique({
@@ -151,6 +155,9 @@ ${transcript}
 export async function GET(req: Request, context: any) {
     const { id } = await context.params;
     const sessionId = id;
+
+    const denied = await denySessionAccess(sessionId);
+    if (denied) return denied;
 
     try {
         const session = await prisma.session.findUnique({

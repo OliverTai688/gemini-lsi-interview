@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { denySessionAccess } from "@/lib/session-access";
 import { GoogleGenAI } from "@google/genai";
 
 export const runtime = "nodejs";
@@ -19,6 +20,9 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id: sessionId } = await context.params;
+
+  const denied = await denySessionAccess(sessionId);
+  if (denied) return denied;
 
   // 找最新未處理的 user turn
   const lastUserTurn = await prisma.turn.findFirst({
