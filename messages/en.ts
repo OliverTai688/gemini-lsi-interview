@@ -45,7 +45,9 @@ export default {
       connected: "Listening... tap to stop",
       connecting: "Connecting...",
       error: "Error occurred. Tap to retry",
-      idle: "Tap to start live interview"
+      idle: "Tap to start live interview",
+      blocked: "This interview can't be opened. Check that you are signed in as its owner.",
+      unsaved: "The last sentence was not saved, so recording has stopped. Copy the text on screen, then sign in again."
     }
   },
 

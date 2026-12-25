@@ -1,6 +1,7 @@
 // app/api/session/[id]/live-turn/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { denySessionAccess } from "@/lib/session-access";
 
 export const runtime = "nodejs";
 
@@ -15,6 +16,9 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id: sessionId } = await context.params;
+
+  const denied = await denySessionAccess(sessionId);
+  if (denied) return denied;
 
   try {
     const body = (await req.json()) as LiveTurnBody;

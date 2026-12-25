@@ -26,8 +26,13 @@ import { useLanguage } from "@/context/LanguageContext";
 import {
   GoogleGenAI,
   LiveServerMessage,
-  Modality,
 } from "@google/genai";
+
+import {
+  LIVE_API_VERSION,
+  LIVE_CONFIG,
+  LIVE_MODEL,
+} from "@/lib/live-config";
 
 import {
   createBlob,
@@ -70,6 +75,7 @@ export default function LiveInterviewPage() {
   const [sessionTitle, setSessionTitle] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [textInput, setTextInput] = useState("");
+  const [notice, setNotice] = useState<"" | "blocked" | "unsaved">("");
 
   const [currentInput, setCurrentInput] = useState("");
   const [currentOutput, setCurrentOutput] = useState("");
@@ -118,6 +124,10 @@ export default function LiveInterviewPage() {
     const fetchTranscript = async () => {
       try {
         const res = await fetch(`/api/session/${id}/transcript`);
+        if (!res.ok) {
+          setNotice("blocked");
+          return;
+        }
         const data: TranscriptResponse = await res.json();
 
         setSessionTitle(data.title || t.sessionPage.startTitle);
@@ -216,17 +226,23 @@ export default function LiveInterviewPage() {
       audioChunksBase64Ref.current = [];
 
       try {
-        const apiKey = process.env.NEXT_PUBLIC_GOOGLE_API_KEY;
-        if (!apiKey) {
-          console.error("Missing NEXT_PUBLIC_GOOGLE_API_KEY");
+        const res = await fetch(`/api/session/${id}/live-token`, {
+          method: "POST",
+        });
+        const { token } = await res.json();
+        if (!res.ok || !token) {
+          console.error("Failed to get live token:", res.status);
           setStatus("error");
           return;
         }
 
-        const ai = new GoogleGenAI({ apiKey });
+        const ai = new GoogleGenAI({
+          apiKey: token,
+          httpOptions: { apiVersion: LIVE_API_VERSION },
+        });
 
         sessionPromiseRef.current = ai.live.connect({
-          model: "gemini-2.5-flash-native-audio-preview-09-2025",
+          model: LIVE_MODEL,
 
           callbacks: {
            onopen: async () => {
@@ -381,17 +397,19 @@ try {
 
                 // 存 DB
                 try {
-                  await fetch(`/api/session/${id}/live-turn`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      userText: fullInput,
-                      aiText: fullOutput,
-                      audioBase64,
-                    }),
-                  });
+                  const save = (audio: string | null) =>
+                    fetch(`/api/session/${id}/live-turn`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ userText: fullInput, aiText: fullOutput, audioBase64: audio }),
+                    });
+                  let saved = await save(audioBase64);
+                  if (saved.status === 413) saved = await save(null);
+                  if (!saved.ok) throw new Error(`HTTP ${saved.status}`);
                 } catch (err) {
                   console.error("Failed to save live turn:", err);
+                  setNotice("unsaved");
+                  stopConversation();
                 }
               }
 
@@ -415,12 +433,7 @@ try {
             },
           },
 
-          config: {
-            responseModalities: [Modality.AUDIO],
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
-            systemInstruction: t.system.prompt, // <── 你指定的 system prompt
-          },
+          config: LIVE_CONFIG,
         });
       } catch (err) {
         console.error("Failed to start live conversation:", err);
@@ -572,7 +585,7 @@ try {
           <div className="flex flex-col items-center gap-3 mb-4">
             <Button
               size="lg"
-              disabled={isProcessing}
+              disabled={isProcessing || notice === "blocked"}
               onClick={handleToggleConversation}
               className={`rounded-full w-16 h-16 shadow-lg transition-all active:scale-95 ${
                 status === "connected"
@@ -589,6 +602,13 @@ try {
               )}
             </Button>
 
+            {notice && (
+              <p role="alert" className="text-sm text-red-600">
+                {notice === "blocked"
+                  ? t.sessionPage.liveStatus.blocked
+                  : t.sessionPage.liveStatus.unsaved}
+              </p>
+            )}
             <span className="text-xs text-gray-500">
               {status === "connected"
                 ? t.sessionPage.liveStatus.connected
