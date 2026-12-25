@@ -26,8 +26,13 @@ import { useLanguage } from "@/context/LanguageContext";
 import {
   GoogleGenAI,
   LiveServerMessage,
-  Modality,
 } from "@google/genai";
+
+import {
+  LIVE_API_VERSION,
+  LIVE_CONFIG,
+  LIVE_MODEL,
+} from "@/lib/live-config";
 
 import {
   createBlob,
@@ -216,17 +221,23 @@ export default function LiveInterviewPage() {
       audioChunksBase64Ref.current = [];
 
       try {
-        const apiKey = process.env.NEXT_PUBLIC_GOOGLE_API_KEY;
-        if (!apiKey) {
-          console.error("Missing NEXT_PUBLIC_GOOGLE_API_KEY");
+        const res = await fetch(`/api/session/${id}/live-token`, {
+          method: "POST",
+        });
+        const { token } = await res.json();
+        if (!res.ok || !token) {
+          console.error("Failed to get live token:", res.status);
           setStatus("error");
           return;
         }
 
-        const ai = new GoogleGenAI({ apiKey });
+        const ai = new GoogleGenAI({
+          apiKey: token,
+          httpOptions: { apiVersion: LIVE_API_VERSION },
+        });
 
         sessionPromiseRef.current = ai.live.connect({
-          model: "gemini-2.5-flash-native-audio-preview-09-2025",
+          model: LIVE_MODEL,
 
           callbacks: {
            onopen: async () => {
@@ -415,12 +426,7 @@ try {
             },
           },
 
-          config: {
-            responseModalities: [Modality.AUDIO],
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
-            systemInstruction: t.system.prompt, // <── 你指定的 system prompt
-          },
+          config: LIVE_CONFIG,
         });
       } catch (err) {
         console.error("Failed to start live conversation:", err);

@@ -9,6 +9,7 @@ const stream = await load("session/[id]/stream");
 const liveTurn = await load("session/[id]/live-turn");
 const summary = await load("session/[id]/summary");
 const transcript = await load("session/[id]/transcript");
+const liveToken = await load("session/[id]/live-token");
 const addTurn = await load("transcript");
 
 const ctx = (id) => ({ params: Promise.resolve({ id }) });
@@ -24,12 +25,15 @@ const endpoints = {
   "GET session": (id) => session.GET(get(), ctx(id)),
   "GET stream": (id) => stream.GET(get(), ctx(id)),
   "POST live-turn": (id) => liveTurn.POST(post({ userText: "問", aiText: "答" }), ctx(id)),
+  "POST live-token": (id) => liveToken.POST(post({}), ctx(id)),
   "GET summary": (id) => summary.GET(get(), ctx(id)),
   "POST summary": (id) => summary.POST(post({}), ctx(id)),
   "GET transcript": (id) => transcript.GET(get(), ctx(id)),
   "POST transcript": (id) => transcript.POST(post({ text: "問" }), ctx(id)),
   "POST /api/transcript": (id) => addTurn.POST(post({ sessionId: id, speaker: "user", text: "問" })),
 };
+
+process.env.GOOGLE_API_KEY = "fake-server-value";
 
 let state;
 beforeEach(() => {

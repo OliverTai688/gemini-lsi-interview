@@ -14,6 +14,8 @@ export function reset() {
       { id: "t1", sessionId: SESSION_ID, speaker: "user", text: "虛構逐字稿", replied: false, createdAt: new Date(0) },
     ],
     aiCalls: 0,
+    aiClients: [],
+    tokenRequests: [],
   };
   return state;
 }
@@ -53,7 +55,19 @@ export default class OpenAI {
   };
 }
 
+export const Modality = { AUDIO: "AUDIO" };
+
 export class GoogleGenAI {
+  constructor(options) {
+    state.aiClients.push(options);
+  }
+  authTokens = {
+    create: async (params) => {
+      state.aiCalls++;
+      state.tokenRequests.push(params);
+      return { name: "auth_tokens/fake" };
+    },
+  };
   models = {
     generateContentStream: async function* () {
       state.aiCalls++;
